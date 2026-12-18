@@ -396,86 +396,158 @@ with t2:
     html('<div class="gap"></div>')
 
 # ═══════════════════════════════════════════════ ③ 일본 팝업 비용
+JP_CSS = """<style>
+.jp2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:.2rem 0 0}
+@media(max-width:900px){.jp2{grid-template-columns:1fr}}
+.jp2>div{background:#fff;border-radius:18px;padding:1.5rem 1.6rem 1.3rem;box-shadow:0 10px 30px -18px rgba(11,31,58,.45);border-top:6px solid var(--c)}
+.jp2 .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:.8rem}
+.jp2 .nm{font-size:1.25rem;font-weight:900;color:#0E1726;letter-spacing:-.02em}
+.jp2 .pd{font-size:.82rem;color:#7A8597;margin-top:.2rem}
+.jp2 .st{font-size:.75rem;font-weight:800;color:#fff;background:var(--c);padding:.28rem .7rem;border-radius:999px;white-space:nowrap}
+.jp2 .big{font-size:2.9rem;font-weight:900;letter-spacing:-.04em;color:#0E1726;margin:.7rem 0 .1rem;font-variant-numeric:tabular-nums;line-height:1.1}
+.jp2 .big small{font-size:1.05rem;font-weight:700;color:#7A8597;margin-left:.2rem}
+.jp2 .sub{display:flex;flex-wrap:wrap;gap:.4rem .9rem;font-size:.86rem;color:#3E4A5C;word-break:keep-all}
+.jp2 .sub b{color:#0E1726}
+.jp2 .sub .up{color:#0E9F6E;font-weight:800}
+.jp2 .bar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#F1F4F8;margin:1rem 0 .9rem}
+.jp2 .bar i{display:block;height:100%}
+.jp2 .lg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem .9rem}
+.jp2 .lg div{display:flex;align-items:center;gap:.4rem;font-size:.82rem;color:#3E4A5C;min-width:0}
+.jp2 .lg i{flex:none;width:10px;height:10px;border-radius:3px}
+.jp2 .lg span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jp2 .lg b{margin-left:auto;font-variant-numeric:tabular-nums;color:#0E1726;white-space:nowrap}
+.jp2 .lg b.p{color:#7A8597;font-weight:600}
+.jpc{background:#fff;border-radius:16px;padding:1.2rem 1.4rem;box-shadow:0 4px 14px -10px rgba(11,31,58,.35)}
+.jpc .lgd{display:flex;gap:1.1rem;font-size:.8rem;color:#3E4A5C;margin-bottom:.8rem}
+.jpc .lgd i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:.35rem}
+.jpc .r{display:grid;grid-template-columns:8rem minmax(0,1fr);gap:.9rem;align-items:center;padding:.5rem 0;border-top:1px solid #EEF1F5}
+.jpc .r:first-of-type{border-top:0}
+.jpc .r>span{font-size:.88rem;font-weight:700;color:#0E1726;word-break:keep-all}
+.jpc .bb{display:grid;gap:.3rem}
+.jpc .ln{display:grid;grid-template-columns:minmax(0,1fr) 5.2rem;gap:.6rem;align-items:center}
+.jpc .t{height:11px;background:#F1F4F8;border-radius:6px;overflow:hidden}
+.jpc .t i{display:block;height:100%;border-radius:6px}
+.jpc .ln b{font-size:.84rem;text-align:right;font-variant-numeric:tabular-nums;color:#0E1726;white-space:nowrap}
+.jpc .ln b.p{color:#7A8597;font-weight:600}
+.jpk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
+@media(max-width:900px){.jpk{grid-template-columns:1fr}}
+.jpk>div{background:#fff;border-radius:14px;padding:1rem 1.1rem;box-shadow:0 4px 14px -10px rgba(11,31,58,.35);border-left:5px solid var(--c)}
+.jpk b{display:block;font-size:.95rem;color:#0E1726;margin-bottom:.3rem;word-break:keep-all}
+.jpk span{font-size:.84rem;color:#3E4A5C;line-height:1.55;word-break:keep-all}
+</style>"""
+
+JP_CAT = [("임대", "#0B1F3A"), ("집기·운송", "#2457F5"), ("현지 인력", "#0E9F6E"),
+          ("한국 출장", "#E8890C"), ("홍보", "#D6336C"), ("기타", "#98A2B3")]
+JP_POP = [  # 이름, 기간, 상태, 색, 금액(만원, None=정산 전), 하루비용, 부가설명
+    ("시부야 팝업 1차", "10/12~10/18 · 7일 · 곤도라", "확정", "#0B1F3A",
+     [335.5, 62.7, 134.8, 231.7, 281.3, 12.9], "151만",
+     '매출 <b>1.64억</b> · 매출 대비 비용 <span class="up">6.5%</span>'),
+    ("신오쿠보 팝업", "12/14~12/20 · 7일 · 니레업스", "진행 중", "#E8890C",
+     [917.1, 111.1, None, 676.9, 0, 30.3], "248만",
+     '현지 인력비 · 매출은 <b>종료 후 반영</b>'),
+]
+
+
+def _jp_cards():
+    out = ""
+    for nm, pd, stt, c, v, day, sub in JP_POP:
+        tot = sum(x or 0 for x in v)
+        bar = "".join(f'<i style="width:{(x or 0) / tot * 100:.2f}%;background:{cc}"></i>'
+                      for x, (_, cc) in zip(v, JP_CAT) if x)
+        lg = "".join(f'<div><i style="background:{cc}"></i><span>{n}</span>'
+                     + (f'<b>{x:,.0f}만</b>' if x else f'<b class="p">{"정산 전" if x is None else "·"}</b>') + '</div>'
+                     for x, (n, cc) in zip(v, JP_CAT))
+        out += (f'<div style="--c:{c}"><div class="hd"><div><div class="nm">{nm}</div><div class="pd">{pd}</div></div>'
+                f'<span class="st">{stt}</span></div><div class="big">{tot:,.0f}<small>만원</small></div>'
+                f'<div class="sub"><span>하루 약 <b>{day}</b></span><span>{sub}</span></div>'
+                f'<div class="bar">{bar}</div><div class="lg">{lg}</div></div>')
+    return f'<div class="jp2">{out}</div>'
+
+
+def _jp_compare():
+    mx = max(max(x or 0 for x in p[4]) for p in JP_POP)
+    rows = ""
+    for i, (n, _) in enumerate(JP_CAT):
+        lns = ""
+        for p in JP_POP:
+            x = p[4][i]
+            w = (x or 0) / mx * 100
+            lab = f'<b>{x:,.0f}만</b>' if x else f'<b class="p">{"정산 전" if x is None else "·"}</b>'
+            lns += f'<div class="ln"><div class="t"><i style="width:{w:.1f}%;background:{p[3]}"></i></div>{lab}</div>'
+        rows += f'<div class="r"><span>{n}</span><div class="bb">{lns}</div></div>'
+    lgd = "".join(f'<span><i style="background:{p[3]}"></i>{p[0]}</span>' for p in JP_POP)
+    return f'<div class="jpc"><div class="lgd">{lgd}</div>{rows}</div>'
+
+
+JP_KEY = [
+    ("#0B1F3A", "대관료 2.7배", "신오쿠보 917만 · 시부야 336만 · 하루 131만 vs 48만"),
+    ("#E8890C", "한국 출장비가 가장 큰 변수", "시부야 232만(22%) · 신오쿠보 677만(39%) · 현지 인력으로 대체하면 절감"),
+    ("#0E9F6E", "시부야는 비용 대비 효과 확인", "1,059만으로 7일 매출 1.64억 · 사은품 659만 · 카드수수료 393만 별도"),
+]
+
+
+
 with t3:
-    verdict("요약", "시부야 1차 약 1,060만 원,<br>신오쿠보는 현재 약 1,740만 원",
-                "일본 팝업 2건을 임대·집기·인력·홍보로 나눠 정리했습니다. 한국에서 산 집기·배너와 직원 출장비까지 넣은 금액입니다. "
-                "시부야 1차는 확정, 신오쿠보는 12/5까지 반영분이며 현지 인력비는 종료 후 추가됩니다.",
-                "시부야 1차 매출 (7일)", "1.64", "억",
-                [("시부야 1차 비용 (확정)", "약 1,059만"), ("신오쿠보 비용 (진행 중)", "약 1,735만"),
-                 ("시부야 매출 대비 비용", "약 6.5%")], tone="g")
-    figures([
-        ("시부야 1차 비용", "1,059", "만", "10/12~10/18 · 확정", ""),
-        ("시부야 1차 매출", "16,378", "만", "사은품 659만 · 카드수수료 393만 별도", ""),
-        ("시부야 하루 대관료", "48", "만", "¥390,000 ÷ 7일", ""),
-        ("신오쿠보 비용", "1,735", "만", "12/14~12/20 · 12/5까지 반영", "r"),
-        ("신오쿠보 하루 대관료", "131", "만", "시설이용료 + 주선수수료 ÷ 7일", "r"),
-        ("출장비 비중", "22~39", "%", "시부야 230만 · 신오쿠보 680만", ""),
-    ])
+    html(JP_CSS)
+    html(_jp_cards())
+    html('<div style="height:.9rem"></div><div class="jpk">' + "".join(
+        f'<div style="--c:{c}"><b>{t}</b><span>{d}</span></div>' for c, t, d in JP_KEY) + '</div>')
+    html('<div class="note">만원 · 소비세 제외 · 한국 출장비 포함 · 신오쿠보는 12/5까지 반영 (시설이용료 선급금 포함) · 보증금 167만은 돌려받을 돈이라 제외</div>')
+    with st.expander("항목별 비교 · 상세 내역 · 확인 사항 보기"):
+        html(_jp_compare())
+        head("① 시부야 팝업 1차", "10/12~10/18 · 곤도라 대관 · 원")
+        table(["구분", "내용", "금액"], [
+            ("임대", "곤도라 행사장 대관료 ¥390,000", "3,355,248"),
+            ("집기·비품", "아마존 집기 3건 · 쿠팡 비품 · 테이프 · 목장갑", "375,127"),
+            ("집기 운송", "오가사와라 이치로 ¥30,000", "252,054"),
+            ("인력 (현지)", "아르바이트 4명 · 일당 + 급여·경비정산", "1,347,584"),
+            ("인력 (출장)", "10/8~10/14 항공 · 숙박 · 교통 · 이심 (4~5명)", "2,317,051"),
+            ("홍보", "히카루 출연료·인센티브", "1,143,543"),
+            ("홍보", "곤도라 광고매체 (포스터) ¥84,000", "722,669"),
+            ("홍보", "영상 제작 (아카기 게이스케) ¥44,000", "346,459"),
+            ("홍보", "간판·배너·팜플렛·메뉴판·포스터·출력", "599,877"),
+            ("기타", "폐기물 · 대기순번(JUNBAN) · 샘플 · 송금수수료", "128,525"),
+        ], ["c", "m", ""], sum_row=["합계", "", "10,588,137"])
+        table(["참고", "내용", "금액"], [
+            ("매출", "말론 재팬 시부야 팝업 1차", "163,784,299"),
+            ("사은품 증정", "재고 출고 · 판매촉진비", "6,587,789"),
+            ("카드결제 수수료", "Square ¥463,506", "3,930,608"),
+        ], ["c", "m", ""])
+        html('<div class="note">제외: 9/7 일본 출장 약 134만 (사전 답사 여부 확인 필요) · 말론바 스티커 31만 (일본 발송 대응용) · 홍민영 프리랜서 (상시 마케팅 용역)</div>')
 
-    head("팝업별 비용 한눈에", "만원 · 소비세 제외 · 분개장 환율 기준")
-    table(["구분", "시부야 1차 (확정)", "신오쿠보 (진행 중)", "비고"], [
-        ("임대", "336", "917", "신오쿠보는 시설이용료 834 + 주선수수료 83"),
-        ("집기·비품·운송", "63", "111", "아마존·쿠팡 집기 · 운송 · 시트지·필름 · 스태프 유니폼"),
-        ("인력 (현지)", "135", "정산 전", "아르바이트 일당 · 급여·경비정산"),
-        ("인력 (한국 출장)", "232", "677", "항공 · 숙박 · 교통 · 이심"),
-        ("홍보", "281", "·", "출연료 · 포스터 매체 · 영상 · 배너·인쇄물"),
-        ("기타", "13", "30", "폐기물 · 대기 시스템 · 송금수수료"),
-    ], ["c", "", "", "m"], sum_row=["합계", "1,059", "1,735", "만원 단위 반올림 · 신오쿠보 현지 인력비 추가 예정"])
+        head("② 신오쿠보 팝업", "12/14~12/20 · 니레업스 대관 · 12/5까지 반영 · 원")
+        table(["구분", "내용", "금액"], [
+            ("임대", "시설이용료 ¥1,000,000 (선급금 · 12월 비용 대체 예정)", "8,337,300"),
+            ("임대", "주선수수료 ¥100,000", "833,730"),
+            ("집기·비품", "시트지 · 백릿 필름 · 점착 시트 · UV 출력", "285,609"),
+            ("집기·비품", "스태프 유니폼 (후드집업 · 11/26 엠에스이노버)", "825,455"),
+            ("인력 (출장)", "12/13~12/21 4인 항공 · 숙소", "6,768,633"),
+            ("인력 (현지)", "아르바이트 (현금 지급 · 수령확인서)", "정산 전"),
+            ("기타", "대기관리 시스템 ¥35,000 · 송금수수료", "302,599"),
+        ], ["c", "m", ""], sum_row=["현재까지 합계", "", "17,353,326"])
+        table(["별도", "내용", "금액"], [
+            ("보증금", "대관 보증금 ¥200,000 · 돌려받을 돈", "1,667,460"),
+        ], ["c", "m", ""])
 
-    head("① 시부야 팝업 1차", "10/12~10/18 · 곤도라 대관 · 원")
-    table(["구분", "내용", "금액"], [
-        ("임대", "곤도라 행사장 대관료 ¥390,000", "3,355,248"),
-        ("집기·비품", "아마존 집기 3건 · 쿠팡 비품 · 테이프 · 목장갑", "375,127"),
-        ("집기 운송", "오가사와라 이치로 ¥30,000", "252,054"),
-        ("인력 (현지)", "아르바이트 4명 · 일당 + 급여·경비정산", "1,347,584"),
-        ("인력 (출장)", "10/8~10/14 항공 · 숙박 · 교통 · 이심 (4~5명)", "2,317,051"),
-        ("홍보", "히카루 출연료·인센티브", "1,143,543"),
-        ("홍보", "곤도라 광고매체 (포스터) ¥84,000", "722,669"),
-        ("홍보", "영상 제작 (아카기 게이스케) ¥44,000", "346,459"),
-        ("홍보", "간판·배너·팜플렛·메뉴판·포스터·출력", "599,877"),
-        ("기타", "폐기물 · 대기순번(JUNBAN) · 샘플 · 송금수수료", "128,525"),
-    ], ["c", "m", ""], sum_row=["합계", "", "10,588,137"])
-    table(["참고", "내용", "금액"], [
-        ("매출", "말론 재팬 시부야 팝업 1차", "163,784,299"),
-        ("사은품 증정", "재고 출고 · 판매촉진비", "6,587,789"),
-        ("카드결제 수수료", "Square ¥463,506", "3,930,608"),
-    ], ["c", "m", ""])
-    html('<div class="note">제외: 9/7 일본 출장 약 134만 (사전 답사 여부 확인 필요) · 말론바 스티커 31만 (일본 발송 대응용) · 홍민영 프리랜서 (상시 마케팅 용역)</div>')
+        head("확인 사항", "빨강 위험 · 주황 확인 필요")
+        risks([
+            ("시부야 1차", [
+                ("9/7 출장 134만", "팝업 사전 답사면 포함 · 법인 업무면 제외", "확인 필요"),
+                ("운영비 ¥13,200", "MALONE JAPAN 요약표에만 있고 원장에서 미확인", "확인 필요"),
+            ]),
+            ("신오쿠보", [
+                ("시설이용료 ¥1,000,000", "원장 비용 미반영 · 12월 선급금 → 비용 대체", "위험"),
+                ("현지 아르바이트", "수령확인서 합계와 원천소득세 반영", "확인 필요"),
+            ]),
+            ("공통", [
+                ("한국 쪽 집기 제작", "한국에서 만들어 보낸 집기가 더 있는지 지출결의 확인", "확인 필요"),
+                ("사은품·매출", "신오쿠보 종료 후 매출·사은품 출고 반영", "확인 필요"),
+            ]),
+        ])
 
-    head("② 신오쿠보 팝업", "12/14~12/20 · 니레업스 대관 · 12/5까지 반영 · 원")
-    table(["구분", "내용", "금액"], [
-        ("임대", "시설이용료 ¥1,000,000 (선급금 · 12월 비용 대체 예정)", "8,337,300"),
-        ("임대", "주선수수료 ¥100,000", "833,730"),
-        ("집기·비품", "시트지 · 백릿 필름 · 점착 시트 · UV 출력", "285,609"),
-        ("집기·비품", "스태프 유니폼 (후드집업 · 11/26 엠에스이노버)", "825,455"),
-        ("인력 (출장)", "12/13~12/21 4인 항공 · 숙소", "6,768,633"),
-        ("인력 (현지)", "아르바이트 (현금 지급 · 수령확인서)", "정산 전"),
-        ("기타", "대기관리 시스템 ¥35,000 · 송금수수료", "302,599"),
-    ], ["c", "m", ""], sum_row=["현재까지 합계", "", "17,353,326"])
-    table(["별도", "내용", "금액"], [
-        ("보증금", "대관 보증금 ¥200,000 · 돌려받을 돈", "1,667,460"),
-    ], ["c", "m", ""])
-
-    head("확인 사항", "빨강 위험 · 주황 확인 필요")
-    risks([
-        ("시부야 1차", [
-            ("9/7 출장 134만", "팝업 사전 답사면 포함 · 법인 업무면 제외", "확인 필요"),
-            ("운영비 ¥13,200", "MALONE JAPAN 요약표에만 있고 원장에서 미확인", "확인 필요"),
-        ]),
-        ("신오쿠보", [
-            ("시설이용료 ¥1,000,000", "원장 비용 미반영 · 12월 선급금 → 비용 대체", "위험"),
-            ("현지 아르바이트", "수령확인서 합계와 원천소득세 반영", "확인 필요"),
-        ]),
-        ("공통", [
-            ("한국 쪽 집기 제작", "한국에서 만들어 보낸 집기가 더 있는지 지출결의 확인", "확인 필요"),
-            ("사은품·매출", "신오쿠보 종료 후 매출·사은품 출고 반영", "확인 필요"),
-        ]),
-    ])
-
-    conclusion([
-        "시부야 1차는 <b class='nw'>약 1,060만 원</b>으로 7일 동안 <b class='nw'>매출 1.64억</b>을 냈습니다.",
-        "신오쿠보는 대관료가 시부야의 약 2.7배이고 출장 인원이 늘어 <b class='nw'>현재까지 약 1,740만 원</b>입니다.",
-        "두 팝업 모두 <b>한국 직원 출장비</b>가 큰 비중을 차지합니다. 현지 인력을 늘리면 줄일 수 있습니다.",
-        "제조사 회신은 <b>시부야 확정 금액</b>과 <b>신오쿠보 진행 중 금액</b>을 나눠서 전달하는 것이 좋습니다.",
-    ])
-    html('<div class="gap"></div>')
+        conclusion([
+            "시부야 1차는 <b class='nw'>약 1,060만 원</b>으로 7일 동안 <b class='nw'>매출 1.64억</b>을 냈습니다.",
+            "신오쿠보는 대관료가 시부야의 약 2.7배이고 출장 인원이 늘어 <b class='nw'>현재까지 약 1,740만 원</b>입니다.",
+            "두 팝업 모두 <b>한국 직원 출장비</b>가 큰 비중을 차지합니다. 현지 인력을 늘리면 줄일 수 있습니다.",
+            "제조사 회신은 <b>시부야 확정 금액</b>과 <b>신오쿠보 진행 중 금액</b>을 나눠서 전달하는 것이 좋습니다.",
+        ])
